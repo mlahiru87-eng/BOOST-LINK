@@ -1,0 +1,123 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Admin lookup helper
+    function isAdmin() {
+      // Check if the current user has role set to 'admin' or isAdmin set to true in their user document
+      return isSignedIn() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true
+      );
+    }
+
+    // ---- USERS COLLECTION ----
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      
+      allow create: if isSignedIn() && isOwner(userId)
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().name is string && incoming().name.size() <= 100
+        && incoming().points == 30;
+
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          isOwner(userId) && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'points', 'totalTasksCompleted', 'totalPromotions', 
+              'totalPromotionsCreated', 'lastDailyLogin'
+            ])
+          )
+        )
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ---- PROMOTIONS COLLECTION ----
+    match /promotions/{promotionId} {
+      allow read: if isSignedIn();
+      
+      allow create: if isSignedIn()
+        && isValidId(promotionId)
+        && incoming().promotionId == promotionId
+        && incoming().uid == request.auth.uid
+        && incoming().platform is string && incoming().platform.size() <= 50
+        && incoming().title is string && incoming().title.size() <= 200
+        && incoming().description is string && incoming().description.size() <= 1000
+        && incoming().url is string && incoming().url.size() <= 2000
+        && incoming().active == true
+        && incoming().createdAt == request.time;
+
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          incoming().uid == request.auth.uid
+          && incoming().promotionId == existing().promotionId
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && (
+            // Only allow changing specific fields like active, title, description
+            incoming().diff(existing()).affectedKeys().hasOnly(['active', 'title', 'description', 'image'])
+          )
+        )
+      );
+
+      allow delete: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+    }
+
+    // ---- COMPLETED TASKS COLLECTION ----
+    match /completedTasks/{taskId} {
+      allow read: if isSignedIn();
+      
+      // Enforce that only the completing user can create a completed task entry
+      allow create: if isSignedIn()
+        && isValidId(taskId)
+        && incoming().id == taskId
+        && incoming().userId == request.auth.uid
+        && incoming().completedAt == request.time;
+
+      allow update, delete: if isAdmin();
+    }
+
+    // ---- TRANSACTIONS COLLECTION ----
+    match /transactions/{transactionId} {
+      allow read: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      
+      allow create: if isSignedIn()
+        && isValidId(transactionId)
+        && incoming().id == transactionId
+        && incoming().userId == request.auth.uid
+        && (incoming().type == 'welcome' || incoming().type == 'deduction' || incoming().type == 'reward' || incoming().type == 'daily_bonus')
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if isAdmin();
+    }
+  }
+}

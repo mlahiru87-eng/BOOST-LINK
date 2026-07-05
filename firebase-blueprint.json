@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile in Social Boost",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique user ID from Firebase Auth" },
+        "name": { "type": "string", "description": "Display name of the user" },
+        "email": { "type": "string", "description": "User's email address" },
+        "points": { "type": "integer", "description": "User's current points balance" },
+        "joinedAt": { "type": "string", "format": "date-time", "description": "Timestamp when the user joined" },
+        "isAdmin": { "type": "boolean", "description": "Whether the user is an admin" },
+        "isBanned": { "type": "boolean", "description": "Whether the user is banned" }
+      },
+      "required": ["uid", "name", "email", "points", "joinedAt"]
+    },
+    "Promotion": {
+      "title": "Promotion",
+      "description": "A social media link submitted by a user to be promoted",
+      "type": "object",
+      "properties": {
+        "promotionId": { "type": "string", "description": "Unique promotion ID" },
+        "uid": { "type": "string", "description": "UID of the creator" },
+        "creatorName": { "type": "string", "description": "Name of the creator" },
+        "platform": { "type": "string", "description": "Platform e.g. youtube, tiktok, etc." },
+        "title": { "type": "string", "description": "Short title of the promotion" },
+        "description": { "type": "string", "description": "Details about what the user should do" },
+        "url": { "type": "string", "description": "The URL of the social media page or post" },
+        "image": { "type": "string", "description": "Optional cover image URL" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Submission timestamp" },
+        "active": { "type": "boolean", "description": "Whether this promotion is active and visible to others" }
+      },
+      "required": ["promotionId", "uid", "platform", "title", "description", "url", "createdAt", "active"]
+    },
+    "CompletedTask": {
+      "title": "CompletedTask",
+      "description": "Log of a task completed by a user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique log ID" },
+        "userId": { "type": "string", "description": "UID of the user who completed the task" },
+        "promotionId": { "type": "string", "description": "ID of the promotion completed" },
+        "completedAt": { "type": "string", "format": "date-time", "description": "Timestamp of completion" }
+      },
+      "required": ["id", "userId", "promotionId", "completedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Record of point additions or deductions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique transaction ID" },
+        "userId": { "type": "string", "description": "UID of the user" },
+        "type": { "type": "string", "enum": ["welcome", "deduction", "reward", "admin_edit"], "description": "Type of transaction" },
+        "points": { "type": "integer", "description": "Number of points (positive or negative)" },
+        "description": { "type": "string", "description": "Details of the transaction" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of the transaction" }
+      },
+      "required": ["id", "userId", "type", "points", "description", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User accounts"
+    },
+    "/promotions/{promotionId}": {
+      "schema": "Promotion",
+      "description": "Submitted promotions"
+    },
+    "/completedTasks/{completedTaskId}": {
+      "schema": "CompletedTask",
+      "description": "Tracks which tasks users have completed to award points and prevent double completion"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Audit trail of points changes"
+    }
+  }
+}
