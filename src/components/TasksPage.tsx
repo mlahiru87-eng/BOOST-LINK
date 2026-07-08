@@ -27,6 +27,19 @@ import {
 import { Language, translations } from '../utils/translations';
 import { Banner320x50, NativeBanner, DirectLinkCard } from './AdWidgets';
 
+const getTimestampMs = (val: any): number => {
+  if (!val) return 0;
+  if (typeof val.toDate === 'function') {
+    try {
+      return val.toDate().getTime();
+    } catch (_) {}
+  }
+  if (typeof val.seconds === 'number') {
+    return val.seconds * 1000 + (val.nanoseconds ? val.nanoseconds / 1000000 : 0);
+  }
+  return new Date(val).getTime() || 0;
+};
+
 interface TasksPageProps {
   userProfile: UserProfile | null;
   addToast: (type: 'success' | 'error' | 'info' | 'points_add' | 'points_deduct', message: string) => void;
@@ -60,39 +73,77 @@ export default function TasksPage({ userProfile, addToast, onPointsUpdated, lang
 
     try {
       // 1. Fetch completed tasks by current user to prevent duplicate completion
+      console.log('Firestore Query - Fetching completed tasks for userId:', userProfile.uid);
       const completedQuery = query(
         collection(db, 'completedTasks'),
         where('userId', '==', userProfile.uid)
       );
       const completedSnap = await getDocs(completedQuery);
+      
+      // Log the query result to the browser console
+      console.log('Firestore Query - Completed Tasks results:', completedSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      
       const completedSet = new Set<string>();
       completedSnap.forEach((doc) => {
-        completedSet.add(doc.data().promotionId);
+        const data = doc.data();
+        if (data && data.promotionId) {
+          completedSet.add(data.promotionId);
+        }
       });
       setCompletedTaskIds(completedSet);
 
-      // 2. Fetch all active promotions (we'll filter out own promotions client-side or in query)
+      // 2. Fetch all active promotions (Query: where active == true)
+      console.log('Firestore Query - Fetching active promotions...');
       const promosQuery = query(
         collection(db, 'promotions'),
         where('active', '==', true),
-        orderBy('createdAt', 'desc'),
-        limit(100) // Firestore pagination or limit
+        limit(100)
       );
       const promosSnap = await getDocs(promosQuery);
-      const fetchedPromos: Promotion[] = [];
       
+      // Log every Firestore query result to the browser console
+      console.log('Firestore Query - Active Promotions results:', promosSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+
+      const fetchedPromos: Promotion[] = [];
       promosSnap.forEach((doc) => {
         const data = doc.data() as Promotion;
-        // Never see own promotions on the Tasks Page
-        if (data.uid !== userProfile.uid) {
-          fetchedPromos.push(data);
+        const promoId = data.promotionId || doc.id;
+        
+        // Exclude documents where uid == currentUser.uid
+        const isOwnPromotion = data.uid === userProfile.uid;
+        
+        // Exclude promotions already completed by the current user
+        const isAlreadyCompleted = completedSet.has(promoId);
+        
+        if (!isOwnPromotion && !isAlreadyCompleted) {
+          fetchedPromos.push({
+            ...data,
+            promotionId: promoId
+          });
         }
       });
+
+      // Sort client-side by createdAt desc to avoid requiring a composite index
+      fetchedPromos.sort((a, b) => getTimestampMs(b.createdAt) - getTimestampMs(a.createdAt));
 
       setPromotions(fetchedPromos);
     } catch (err: any) {
       console.error('Error fetching tasks:', err);
-      setError('Failed to load tasks. Please refresh the page.');
+      // Print the exact Firestore error message in the console if the query fails
+      console.error('Exact Firestore Error Message:', err?.message || String(err));
+      
+      const errStr = (err?.message || String(err)).toLowerCase();
+      const isIndexError = err?.code === 'failed-precondition' || errStr.includes('index') || errStr.includes('precondition');
+      
+      if (isIndexError) {
+        setError(lang === 'en' 
+          ? 'We are optimizing our task database indexes in the background. Please wait a moment and try again.' 
+          : 'දත්ත සමුදායේ දර්ශක (Indexes) සකස් වෙමින් පවතී. කරුණාකර සුළු මොහොතකින් නැවත උත්සාහ කරන්න.');
+      } else {
+        setError(lang === 'en' 
+          ? 'Failed to load tasks. Please refresh the page.' 
+          : 'කාර්යයන් පූරණය කිරීමට අපොහොසත් විය. කරුණාකර පිටුව නැවත පූරණය කරන්න.');
+      }
     } finally {
       setLoading(false);
     }
@@ -381,6 +432,20 @@ export default function TasksPage({ userProfile, addToast, onPointsUpdated, lang
           >
             {lang === 'en' ? 'Retry Loading' : 'නැවත උත්සාහ කරන්න'}
           </button>
+        </div>
+      ) : promotions.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 text-center bg-white/40 dark:bg-zinc-900/20 border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl">
+          <div className="p-3.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-400 rounded-2xl mb-3">
+            <Share2 className="w-8 h-8" />
+          </div>
+          <h3 className="text-base font-bold text-zinc-700 dark:text-zinc-300">
+            {lang === 'en' ? 'No tasks available' : 'කාර්යයන් කිසිවක් නොමැත'}
+          </h3>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-sm">
+            {lang === 'en' 
+              ? 'There are no active promotions available right now. Please check back later!' 
+              : 'මේ මොහොතේ සක්‍රීය ප්‍රවර්ධන කිසිවක් නොමැත. කරුණාකර පසුව නැවත පරීක්ෂා කරන්න!'}
+          </p>
         </div>
       ) : filteredPromotions.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center bg-white/40 dark:bg-zinc-900/20 border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl">

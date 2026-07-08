@@ -120,26 +120,20 @@ export default function App() {
       setIsOnline(true);
       setConnectionError(null);
       try {
-        await enableNetwork(db);
-        console.log('Firestore network enabled.');
+        console.log('Online event detected. Testing Firestore connection...');
         await testConnection();
         if (currentUser) {
           fetchUserProfile(currentUser.uid);
         }
       } catch (err) {
-        console.error('Error enabling network on online event:', err);
+        console.warn('Error on online event:', err);
       }
     };
 
-    const handleOffline = async () => {
+    const handleOffline = () => {
       setIsOnline(false);
       setConnectionError("Offline: Your browser has disconnected from the internet.");
-      try {
-        await disableNetwork(db);
-        console.log('Firestore network disabled.');
-      } catch (err) {
-        console.error('Error disabling network on offline event:', err);
-      }
+      console.log('Offline event detected.');
     };
 
     window.addEventListener('online', handleOnline);
@@ -241,7 +235,12 @@ export default function App() {
         }
       }
     } catch (err: any) {
-      console.error('Error fetching user profile:', err);
+      const isOfflineError = err?.message?.toLowerCase().includes('offline') || err?.message?.toLowerCase().includes('network') || err?.message?.toLowerCase().includes('unreachable') || err?.message?.toLowerCase().includes('failed to get document');
+      if (isOfflineError) {
+        console.warn('Network issue or offline status while fetching user profile:', err.message || err);
+      } else {
+        console.error('Error fetching user profile:', err);
+      }
       
       // Attempt load from localStorage cache
       const cached = localStorage.getItem(`profile_${uid}`);

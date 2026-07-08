@@ -1,6 +1,6 @@
 {
-  "name": "BoostLink",
-  "description": "Grow your social presence. Share and complete tasks to earn rewards. Supports anti-abuse countdown verification and complete administrative control.",
+  "name": "Boost Link",
+  "description": "Boost Link - Official Document Reminder & Tracking System",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

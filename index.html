@@ -3,7 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>My Google AI Studio App</title>
+    <title>Boost Link</title>
+    <meta name="description" content="Boost Link - Official Document Reminder & Tracking System" />
+    <meta name="theme-color" content="#1E3A8A" />
+    <!-- Intercept and suppress external third-party script and offline errors -->
+    <script>
+      window.addEventListener('error', function(e) {
+        if (e.message === 'Script error.' || 
+            (e.filename && (e.filename.includes('effectivecpmnetwork') || e.filename.includes('adsterra'))) ||
+            (e.error && e.error.message && (e.error.message.includes('offline') || e.error.message.includes('Could not reach Cloud Firestore')))) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          return true;
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function(e) {
+        const reason = e.reason && (e.reason.message || String(e.reason));
+        if (reason && (
+          reason.includes('offline') || 
+          reason.includes('Could not reach Cloud Firestore') || 
+          reason.includes('effectivecpmnetwork') ||
+          reason.includes('client is offline')
+        )) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      }, true);
+    </script>
     <!-- Adsterra Global Scripts -->
     <script src="https://pl30212834.effectivecpmnetwork.com/af/aa/2f/afaa2fb7c3fb37a4457d2766f34f03e8.js"></script>
     <script src="https://pl30212838.effectivecpmnetwork.com/70/c3/5e/70c35e9a4ee6781b596e16e62c7917f2.js"></script>

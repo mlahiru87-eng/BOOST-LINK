@@ -185,6 +185,8 @@ export default function AuthPage({ onAuthSuccess, addToast, lang = 'en' }: AuthP
         errMsg = `Invalid email or password. / වැරදි විද්‍යුත් තැපෑලක් හෝ මුරපදයක්. (${err.message || 'auth/invalid-credential'})`;
       } else if (errStr.includes('invalid-email')) {
         errMsg = `Invalid email format. / වලංගු නොවන විද්‍යුත් තැපැල් ආකෘතියක්. (${err.message || 'auth/invalid-email'})`;
+      } else if (errStr.includes('network-request-failed') || errStr.includes('auth/network-request-failed')) {
+        errMsg = `Network request failed. Please check your connection and try again. / ජාල ඉල්ලීම අසාර්ථක විය. කරුණාකර ඔබගේ සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න. (auth/network-request-failed)`;
       } else if (err.message) {
         errMsg = err.message;
       }
